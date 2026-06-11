@@ -1,6 +1,6 @@
 # Agentic FactReasoner
 
-An agentic fact-checking pipeline. LLM agents handle atomization, evidence retrieval, and reranking; the [FactReasoner]([docs/code/FactReasoner](https://github.com/IBM/FactReasoner)) library handles NLI classification and probabilistic scoring via a Markov network and Merlin.
+An agentic fact-checking pipeline. LLM agents handle atomization, evidence retrieval, and reranking; the [FactReasoner](https://github.com/IBM/FactReasoner) library handles NLI classification and probabilistic scoring via a Markov network and Merlin.
 
 ## Pipeline
 
@@ -9,8 +9,6 @@ An agentic fact-checking pipeline. LLM agents handle atomization, evidence retri
 3. SDE search
 4. Reranker agent
 5. FactReasoner scoring and inference
-
-```
 
 ## Setup
 
@@ -24,7 +22,7 @@ cp .env.example .env   # add your OPENAI_API_KEY
 OPENAI_API_KEY=sk-...
 ```
 
-Merlin binary is required for the final scoring step. Set `MERLIN_PATH` in `run_pipeline.py` to point to your build. See instructions in [FactReasoner]([docs/code/FactReasoner](https://github.com/IBM/FactReasoner)) repo for installing Merlin.
+Merlin binary is required for the final scoring step. Set `MERLIN_PATH` in `run_pipeline.py` to point to your build. See instructions in the [FactReasoner](https://github.com/IBM/FactReasoner) repo for installing Merlin.
 
 ## Usage
 
@@ -84,4 +82,4 @@ agentic_factreasoner/
 - [pydantic-ai](https://pydantic.dev/docs/ai/overview/) — agent framework
 - [OpenAI GPT-4.1-mini](https://platform.openai.com/docs/models) — LLM for all agents
 - [NASA SDE](https://sciencediscoveryengine.nasa.gov) — vector search over NASA datasets and publications
-- [FactReasoner](docs/code/FactReasoner) — NLI extraction, Markov network, and Merlin scoring (local editable install)
+- [FactReasoner](https://github.com/IBM/FactReasoner) — NLI extraction, Markov network, and Merlin scoring
