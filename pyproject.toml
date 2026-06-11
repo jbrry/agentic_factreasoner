@@ -1,0 +1,14 @@
+[project]
+name = "agentic-factreasoner"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pydantic-ai[openai]>=0.0.54",
+    "python-dotenv>=1.0.0",
+    "httpx>=0.27.0",
+    "fact-reasoner",
+    "nest-asyncio>=1.6.0",
+]
+
+[tool.uv.sources]
+fact-reasoner = { git = "https://github.com/IBM/FactReasoner.git", rev = "29726a4e25022c7e90045ca35465872490d6e386" }

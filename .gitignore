@@ -1,0 +1,9 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.claude/
+pipeline_output.json
+*.uai
+output_*.json
+docs/
