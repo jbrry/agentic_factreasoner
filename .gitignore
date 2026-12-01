@@ -7,3 +7,9 @@ pipeline_output.json
 *.uai
 output_*.json
 docs/
+lib/
+.superpowers/
+runs/
+cache/
+old/
+.DS_Store

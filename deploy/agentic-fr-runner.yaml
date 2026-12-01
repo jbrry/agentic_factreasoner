@@ -1,0 +1,69 @@
+# CPU-only pod that runs the pipeline-vs-agent experiment inside the cluster, next to
+# granite-4-2-8b-logprobs and gpt-oss-20b-tools (no port-forwards). Code, caches and
+# results live on the fr-experiments volume under /mnt/experiments/agentic-fr.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: agentic-fr-runner
+  namespace: author-reasoner
+  labels:
+    app: agentic-fr-runner
+spec:
+  restartPolicy: Never
+  imagePullSecrets:
+    - name: icr-pull-secret
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: runner
+      image: icr.io/drl-nextgen/factreasoner-serving:tmp-7447862-20261111095432-py311
+      command: ["/bin/sh", "-c", "sleep infinity"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      env:
+        - name: HOME
+          value: /tmp
+        - name: HF_HOME
+          value: /mnt/hf-models/huggingface_home
+        - name: EXECUTOR_URL
+          value: http://granite-4-2-8b-logprobs.author-reasoner.svc/v1
+        - name: CONTROLLER_URL
+          value: http://nemotron-3-5-lightning.author-reasoner.svc/v1
+        - name: CONTROLLER_MODEL
+          value: nemotron-3.5-lightning
+        - name: SEARCH_SOURCE
+          value: serper
+        - name: MERLIN_PATH
+          value: /app/artifacts/merlin
+        - name: FR_CACHE_DIR
+          value: /mnt/experiments/agentic-fr/cache
+        - name: DATA_PATH
+          value: <path/to/data>
+        - name: SERPER_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: agentic-fr-serper
+              key: SERPER_API_KEY
+      resources:
+        requests:
+          cpu: "8"
+          memory: 16Gi
+        limits:
+          cpu: "16"
+          memory: 48Gi
+      volumeMounts:
+        - name: experiments
+          mountPath: /mnt/experiments
+        - name: hf-models
+          mountPath: /mnt/hf-models
+  volumes:
+    - name: experiments
+      persistentVolumeClaim:
+        claimName: fr-experiments
+    - name: hf-models
+      persistentVolumeClaim:
+        claimName: hf-models-pvc

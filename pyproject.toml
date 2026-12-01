@@ -1,14 +1,28 @@
 [project]
 name = "agentic-factreasoner"
-version = "0.1.0"
-requires-python = ">=3.12,<3.13"
+version = "0.2.0"
+description = "Pipeline vs agent fact-checking with FactReasoner"
+requires-python = ">=3.12"
 dependencies = [
-    "pydantic-ai[openai]>=0.0.54",
+    "pydantic-ai-slim[openai]>=1.0",
     "python-dotenv>=1.0.0",
-    "httpx>=0.27.0",
     "fact-reasoner",
-    "nest-asyncio>=1.6.0",
 ]
 
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.24"]
+
 [tool.uv.sources]
-fact-reasoner = { git = "https://github.com/IBM/FactReasoner.git", rev = "29726a4e25022c7e90045ca35465872490d6e386" }
+fact-reasoner = { path = "/Users/jbarry/work_projects/nasa_contrib/dev-morrigan/FactReasoner", editable = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["agentic_factreasoner"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

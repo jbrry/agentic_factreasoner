@@ -1,0 +1,181 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "nemotron-3-5-lightning",
+        "namespace": "author-reasoner",
+        "labels": {
+          "app": "nemotron-3-5-lightning"
+        }
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "nemotron-3-5-lightning"
+          }
+        },
+        "strategy": {
+          "rollingUpdate": {
+            "maxSurge": "25%",
+            "maxUnavailable": "25%"
+          },
+          "type": "RollingUpdate"
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "nemotron-3-5-lightning"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "args": [
+                  "vllm serve nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 --served-model-name nemotron-3.5-lightning --max-model-len 65536 --max-num-seqs 128 --enable-prefix-caching --mamba-ssm-cache-dtype float16 --enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser nemotron_v3"
+                ],
+                "command": [
+                  "/bin/sh",
+                  "-c"
+                ],
+                "env": [
+                  {
+                    "name": "HF_TOKEN",
+                    "valueFrom": {
+                      "secretKeyRef": {
+                        "key": "token",
+                        "name": "hf-token"
+                      }
+                    }
+                  },
+                  {
+                    "name": "VLLM_LOGGING_LEVEL",
+                    "value": "INFO"
+                  },
+                  {
+                    "name": "HF_HOME",
+                    "value": "/mnt/hf-models/huggingface_home"
+                  },
+                  {
+                    "name": "HOME",
+                    "value": "/tmp"
+                  },
+                  {
+                    "name": "USER",
+                    "value": "vllm"
+                  }
+                ],
+                "image": "mirror.gcr.io/vllm/vllm-openai:v0.27.1",
+                "imagePullPolicy": "Always",
+                "name": "nemotron-3-5-lightning",
+                "ports": [
+                  {
+                    "containerPort": 8000,
+                    "protocol": "TCP"
+                  }
+                ],
+                "resources": {
+                  "limits": {
+                    "cpu": "8",
+                    "memory": "32G",
+                    "nvidia.com/gpu": "1"
+                  },
+                  "requests": {
+                    "cpu": "2",
+                    "memory": "6G",
+                    "nvidia.com/gpu": "1"
+                  }
+                },
+                "securityContext": {
+                  "capabilities": {
+                    "drop": [
+                      "MKNOD"
+                    ]
+                  }
+                },
+                "terminationMessagePath": "/dev/termination-log",
+                "terminationMessagePolicy": "File",
+                "volumeMounts": [
+                  {
+                    "mountPath": "/dev/shm",
+                    "name": "shm"
+                  },
+                  {
+                    "mountPath": "/mnt/hf-models",
+                    "name": "hf-models"
+                  }
+                ],
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/v1/models",
+                    "port": 8000
+                  },
+                  "initialDelaySeconds": 60,
+                  "periodSeconds": 15,
+                  "failureThreshold": 240
+                }
+              }
+            ],
+            "dnsPolicy": "ClusterFirst",
+            "imagePullSecrets": [
+              {
+                "name": "drl-nextgen-icr-ro"
+              }
+            ],
+            "nodeSelector": {
+              "nvidia.com/gpu.product": "NVIDIA-A100-SXM4-80GB"
+            },
+            "restartPolicy": "Always",
+            "schedulerName": "default-scheduler",
+            "securityContext": {},
+            "terminationGracePeriodSeconds": 30,
+            "volumes": [
+              {
+                "emptyDir": {
+                  "medium": "Memory",
+                  "sizeLimit": "2Gi"
+                },
+                "name": "shm"
+              },
+              {
+                "name": "hf-models",
+                "persistentVolumeClaim": {
+                  "claimName": "hf-models-pvc"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "nemotron-3-5-lightning",
+        "namespace": "author-reasoner",
+        "labels": {
+          "app": "nemotron-3-5-lightning"
+        }
+      },
+      "spec": {
+        "selector": {
+          "app": "nemotron-3-5-lightning"
+        },
+        "ports": [
+          {
+            "name": "gpt-oss-20b",
+            "port": 80,
+            "protocol": "TCP",
+            "targetPort": 8000
+          }
+        ],
+        "type": "ClusterIP"
+      }
+    }
+  ]
+}

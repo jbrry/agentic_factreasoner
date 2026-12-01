@@ -1,85 +1,56 @@
 # Agentic FactReasoner
 
-An agentic fact-checking pipeline. LLM agents handle atomization, evidence retrieval, and reranking; the [FactReasoner](https://github.com/IBM/FactReasoner) library handles NLI classification and probabilistic scoring via a Markov network and Merlin.
+Compares two ways of running [FactReasoner](https://github.com/IBM/FactReasoner) on the
+human-written answers of a long-form factuality dataset (`<path/to/data>`), with its gold atoms held fixed:
 
-## Pipeline
+- **P, pipeline:** FactReasoner's query builder, Serper top 3, NLI and Merlin.
+- **A, agent:** a gpt-oss-20b controller runs a loop per atom (write a query, search, assess
+  hits, finish with at most 3 passages); granite-4.2-8b does the FactReasoner calls; the chosen
+  passages go through the same NLI and Merlin step.
 
-1. Atomizer agent
-2. Query builder agent
-3. SDE search
-4. Reranker agent
-5. FactReasoner scoring and inference
+Design: `docs/superpowers/specs/2026-11-24-pipeline-vs-agent-design.md`.
+Earlier prototypes are kept in `old/` (not packaged).
 
 ## Setup
 
 ```bash
 uv sync
-cp .env.example .env   # add your OPENAI_API_KEY
+# .env: SERPER_API_KEY=...
+kubectl -n author-reasoner port-forward svc/granite-4-2-8b-logprobs 8010:80 &   # executor
+kubectl -n author-reasoner port-forward svc/gpt-oss-20b-tools 8020:80 &         # controller
+export MERLIN_PATH=/path/to/merlin
 ```
 
-`.env`:
-```
-OPENAI_API_KEY=sk-...
-```
+Settings (env overrides): `EXECUTOR_URL`, `CONTROLLER_URL`, `MERLIN_PATH`, `FR_CACHE_DIR`,
+`DATA_PATH`. See `agentic_factreasoner/config.py`.
 
-Merlin binary is required for the final scoring step. Set `MERLIN_PATH` in `run_pipeline.py` to point to your build. See instructions in the [FactReasoner](https://github.com/IBM/FactReasoner) repo for installing Merlin.
-
-## Usage
+## Run
 
 ```bash
-uv run run_pipeline.py
+# one system, one repeat, all 100 answers (resumes; --limit-pairs N for a smoke run)
+uv run python -m agentic_factreasoner.run --system P --repeat 1 --out-dir runs/exp
+uv run python -m agentic_factreasoner.run --system A --repeat 1 --out-dir runs/exp
+# quality, behaviour and cost tables (mean ± sd over repeats) -> runs/exp/report.{md,json}
+uv run python -m agentic_factreasoner.report --out-dir runs/exp
+# one answer, printed (live checks)
+uv run python -m agentic_factreasoner.pipeline --answer 0-original
+uv run python -m agentic_factreasoner.agent --answer 0-original
 ```
 
-Output is written to `pipeline_output.json`.
+Each run writes one JSONL row per answer: evidence, FactReasoner results, the agent's per-atom
+record (queries with accepted/rewritten/discarded outcomes, assessed hits, fallback reason),
+token usage per call (role and step), timings and FactReasoner fallbacks.
 
-To use individual agents in your own code:
+Notes:
+- Needs FactReasoner branch `fix/in-memory-vectorstore-per-page` (whole pages are chunked and
+  the chunks closest to the atom form the passage).
+- kubectl port-forwards drop under load; run them in a restart loop
+  (`while true; do kubectl port-forward ...; sleep 2; done`).
+- The controller is `deploy/gpt-oss-20b-tools.json` (vLLM with `--enable-auto-tool-choice
+  --tool-call-parser openai`).
 
-```python
-from agentic_factreasoner import atomize, AtomizationMode, build_queries, SearchMode, rerank
+## Tests
 
-# Atomize a response into verifiable claims
-result = await atomize(response_text, mode=AtomizationMode.VERIFIABLE)
-
-# Build SDE search queries for a claim
-queries = await build_queries(claim_text, mode=SearchMode.SEMANTIC)
-
-# Rerank retrieved contexts
-top_contexts = await rerank(claim_text, contexts, top_k=3)
+```bash
+uv run pytest
 ```
-
-## Package structure
-
-```
-agentic_factreasoner/
-├── agents/
-│   ├── atomizer.py       — FULL and VERIFIABLE atomization modes
-│   ├── query_builder.py  — Google, Semantic, and Keyword query modes
-│   ├── reranker.py       — relevance scoring and top-k selection
-│   └── sde.py            — standalone SDE search agent with tool use
-├── tools/
-│   └── sde_search.py     — direct SDE HTTP search, deduplication, claim→contexts mapping
-└── utils/
-    └── fr_bridge.py      — converts pipeline output to FactReasoner Atom/Context objects
-```
-
-## Atomization modes
-
-| Mode | Description |
-|---|---|
-| `FULL` | Extracts every atomic unit from the text, including general statements |
-| `VERIFIABLE` | Extracts only specific, checkable claims with named entities, dates, or measurements |
-
-## Query builder modes
-
-| Mode | Description |
-|---|---|
-| `SEMANTIC` | Rich descriptive phrases for SDE vector similarity search |
-| `GOOGLE` | Natural language queries suited for web search |
-| `KEYWORD` | Short BM25-style keyword queries |
-
-## Dependencies
-
-- [pydantic-ai](https://pydantic.dev/docs/ai/overview/) — agent framework
-- [OpenAI GPT-4.1-mini](https://platform.openai.com/docs/models) — LLM for all agents
-- [NASA SDE](https://sciencediscoveryengine.nasa.gov) — vector search over NASA datasets and publications
-- [FactReasoner](https://github.com/IBM/FactReasoner) — NLI extraction, Markov network, and Merlin scoring
